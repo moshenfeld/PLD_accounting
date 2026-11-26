@@ -352,8 +352,9 @@ class TestComputeTruncation:
             prob_arr=np.array([0.8, 0.1, 0.1], dtype=np.float64),
         )
 
+        # The budget covers both edges, so each edge may move half of it, 0.15.
         result = truncate_edges_stoch_dom(
-            dist=dist, tail_truncation=0.15, bound_type=BoundType.DOMINATES
+            dist=dist, tail_truncation=0.3, bound_type=BoundType.DOMINATES
         )
 
         expected_x = np.array([1.0, 2.0], dtype=np.float64)

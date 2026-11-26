@@ -185,7 +185,8 @@ def truncate_edges(
 ) -> DiscreteDistBase:
     """Trim the tails of a real-loss distribution with the truncation of a projection.
 
-    ``STOCH_DOM`` moves the trimmed mass to the boundary the bound requires. ``CTD``
+    ``tail_truncation`` covers both tails, half each. ``STOCH_DOM`` moves the
+    trimmed mass to the boundary the bound requires. ``CTD``
     keeps the reciprocal moment of the high-loss tail and requires
     ``BoundType.DOMINATES``.
     """
@@ -254,7 +255,8 @@ def truncate_tails(
 ) -> tuple[NDArray[np.float64], float, float, int]:
     """Trim both tails of a positive-valued distribution given by its arrays.
 
-    ``STOCH_DOM`` moves the trimmed mass to the boundary the bound requires.
+    ``tail_truncation`` covers both tails, half each. ``STOCH_DOM`` moves the
+    trimmed mass to the boundary the bound requires.
     ``CTD`` keeps the first moment of the low tail, measured over
     ``moment_scale``. Returns the kept masses, the two boundary masses and the
     index of the first kept point.

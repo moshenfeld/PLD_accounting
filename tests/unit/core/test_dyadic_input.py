@@ -33,8 +33,8 @@ from tests.unit.allocation_oracles import (
 _UPPER, _LOWER = BoundType.DOMINATES, BoundType.IS_DOMINATED
 _BOUNDS = [pytest.param(_UPPER, id="upper"), pytest.param(_LOWER, id="lower")]
 _SIGMA = 1.5
-_CELLS = 35
-# A loss budget that 35 points per octave meet and 34 do not.
+_CELLS = 50
+# A loss budget that the widest cell of 50 points per octave meets and that of 49 does not.
 _LOSS_STEP = 0.02
 _MAX_CELLS = 1 << 14
 _TAIL = 1e-10
@@ -317,9 +317,10 @@ def test_each_direction_is_built_from_its_own_realization_and_loss_budget():
         max_cells_per_band=_MAX_CELLS,
     )
 
-    assert _ratio_law(base, negated=False).cells_per_band == 12
-    assert _ratio_law(neg_dual_base, negated=False).cells_per_band == 12
-    assert _ratio_law(add_base, negated=True).cells_per_band == 18
+    # The smallest m with log(1 + 1/m) <= h: 1 / expm1(0.061) = 15.9 and 1 / expm1(0.04) = 24.5.
+    assert _ratio_law(base, negated=False).cells_per_band == 16
+    assert _ratio_law(neg_dual_base, negated=False).cells_per_band == 16
+    assert _ratio_law(add_base, negated=True).cells_per_band == 25
     exact_remove = exact_remove_delta(pair=remove_pair, num_steps=1, epsilon=0.0)
     exact_add = exact_add_delta(pair=add_pair, num_steps=1, epsilon=0.0)
     assert _delta(factor=base, epsilon=0.0) == pytest.approx(exact_remove, rel=1e-12)
@@ -331,7 +332,7 @@ def test_each_direction_is_built_from_its_own_realization_and_loss_budget():
 
 
 def test_points_per_octave_are_the_fewest_that_meet_the_loss_budget_up_to_the_cap():
-    """The mean spacing ``log(2) / m`` is at most the budget; a cap that prevents it warns."""
+    """The widest spacing ``log(1 + 1/m)`` is at most the budget; a cap that prevents it warns."""
     law = gaussian_loss_law(_SIGMA)
     builder = partial(
         continuous_base_distributions,
@@ -341,8 +342,12 @@ def test_points_per_octave_are_the_fewest_that_meet_the_loss_budget_up_to_the_ca
         dual=law,
     )
 
+    # Between the widest spacings of 127 and 128 points, and of 128 and 129 points.
     (base, _), add_base = builder(
-        loss_discretizations=(math.log(2) / 127.5, math.log(2) / 129),
+        loss_discretizations=(
+            (math.log1p(1 / 127) + math.log1p(1 / 128)) / 2,
+            (math.log1p(1 / 128) + math.log1p(1 / 129)) / 2,
+        ),
         tail_truncation=_TAIL,
         bound_type=_UPPER,
         max_cells_per_band=_MAX_CELLS,

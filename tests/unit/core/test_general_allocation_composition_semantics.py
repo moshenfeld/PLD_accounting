@@ -655,7 +655,10 @@ def test_continuous_remove_dominates_honors_max_grid_mult():
 
 
 def test_continuous_remove_is_dominated_rounds_each_law_on_its_own():
-    """Lower REMOVE rounds ``law`` down and ``dual`` up, each read for its own factor."""
+    """Lower REMOVE rounds ``law`` down and ``dual`` up, each read for its own factor.
+
+    Each factor takes the whole budget, the tail share of one copy in the sum.
+    """
     law = stats.norm(loc=0.125, scale=0.5)
     dual = stats.norm(loc=0.4, scale=0.7)
     tail_truncation = 1e-6
@@ -671,14 +674,14 @@ def test_continuous_remove_is_dominated_rounds_each_law_on_its_own():
 
     expected_loss = project_continuous_dist_stoch_dom(
         dist=law,
-        tail_truncation=tail_truncation / 2,
+        tail_truncation=tail_truncation,
         bound_type=BoundType.IS_DOMINATED,
         step=0.1,
     )
     expected_neg_dual = negate_reverse_distribution(
         project_continuous_dist_stoch_dom(
             dist=dual,
-            tail_truncation=tail_truncation / 2,
+            tail_truncation=tail_truncation,
             bound_type=BoundType.DOMINATES,
             step=0.1,
         )

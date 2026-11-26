@@ -227,14 +227,15 @@ def _loss_dist_of_average(
     The loss is ``ln(S / num_steps)``, or ``-ln(S / num_steps)`` when ``negated``. The
     logarithm of a geometric grid is linear. A sum on the dyadic grid is truncated by
     ``tail_truncation`` and projected, by ``bound_type``, onto a linear grid of step
-    ``loss_discretization``, or of the mean spacing ``log(2) / m`` of the dyadic grid
-    when that is coarser, with at most ``max_closing_grid`` points.
+    ``loss_discretization``, or of the widest spacing ``log(1 + 1/m)`` of the dyadic
+    grid when that is coarser (only when a cap on ``m`` binds), with at most
+    ``max_closing_grid`` points.
     """
     if isinstance(summed, DyadicDist):
         points_loss = _dyadic_loss_of_average(summed=summed, num_steps=num_steps)
         if negated:
             points_loss = negate_reverse_distribution(points_loss)
-        step = max(loss_discretization, math.log(2.0) / summed.cells_per_band)
+        step = max(loss_discretization, math.log1p(1.0 / summed.cells_per_band))
         return _project_onto_linear_grid(
             dist=points_loss,
             loss_discretization=step,

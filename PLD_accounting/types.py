@@ -202,11 +202,10 @@ class AllocationSchemeConfig:
 
     Attributes:
         loss_discretization: Nominal loss-resolution budget shared by the
-            discretizing stages. ``GEOM`` uses fixed loss spacing; ``MS_FFT``
-            matches mean loss spacing within each octave. When caps and input-grid
-            resolution do not coarsen the requested stages, their worst-case
-            accumulated grid displacements are at most this budget and this budget
-            divided by ``log(2)``, respectively. This is
+            discretizing stages. ``GEOM`` uses fixed loss spacing; ``MS_FFT`` bounds
+            the widest cell of each octave. When caps and input-grid resolution do
+            not coarsen the requested stages, the worst-case accumulated grid
+            displacement is at most this budget on both grids. This is
             not a bound on the error of an epsilon query. Explicit input
             realizations retain their own prior approximation error.
         tail_truncation: Probability mass that truncation may move over a whole
@@ -224,8 +223,9 @@ class AllocationSchemeConfig:
             ``STOCH_DOM`` explicitly.
         max_cells_per_band: ``MS_FFT`` only. Largest number of dyadic grid points per
             octave. For a stage's share ``h`` of ``loss_discretization``, the count
-            is ``ceil(log(2) / h)``, or this cap when smaller; it need not be a power
-            of two. A binding cap warns and the bound stays valid and is looser.
+            is the smallest ``m`` with ``log(1 + 1/m) <= h``, about ``1 / h``, or this
+            cap when smaller; it need not be a power of two. A binding cap warns; the
+            bound stays valid and the requested accuracy is not guaranteed.
         max_closing_grid: ``MS_FFT`` only. Largest number of points of the linear
             loss grid that one allocation returns, at least ``MIN_GRID_POINT_CAP``; a
             binding cap coarsens the step of that grid and warns, and the bound stays

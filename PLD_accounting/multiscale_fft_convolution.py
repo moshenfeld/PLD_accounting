@@ -135,22 +135,27 @@ def multiscale_self_convolve(
 def dyadic_cells_per_band(*, loss_step: float, max_cells_per_band: int) -> int:
     """Return the points per octave ``m`` of the grid that meets a spacing in the loss.
 
-    The logarithms of an octave's points have the mean spacing ``log(2) / m``. ``m`` is
-    the smallest integer with ``log(2) / m <= loss_step``, so the grid has as many
-    points per octave as a linear loss grid of step ``loss_step``. The spacing runs from
-    ``log(1 + 1/m)``, up to ``loss_step / log(2)``, at the bottom of an octave to half
-    of that at its top. ``max_cells_per_band`` is used when it is smaller; a cap that
-    leaves the mean spacing above ``loss_step`` warns with the spacing reached.
+    The widest cell of the grid, at the bottom of each octave, has the loss width
+    ``log(1 + 1/m)``. ``m`` is the smallest integer with ``log(1 + 1/m) <= loss_step``,
+    so that no projection onto the grid moves a loss by more than ``loss_step``.
+    ``max_cells_per_band`` is used when it is smaller; a cap that leaves the widest
+    cell above ``loss_step`` warns with the width reached, and the requested accuracy
+    is then not guaranteed.
     """
     require_positive_real(value=loss_step, name="loss_step")
     require_positive_int(value=max_cells_per_band, name="max_cells_per_band")
-    cells = min(math.ceil(math.log(2.0) / loss_step), max_cells_per_band)
-    achieved = math.log(2.0) / cells
+    # log(1 + 1/m) <= h exactly when m >= 1 / expm1(h). The comparison with the cap
+    # comes first, since the threshold of a tiny h overflows.
+    threshold = 1.0 / math.expm1(loss_step)
+    cells = (
+        max_cells_per_band if threshold >= max_cells_per_band else max(1, math.ceil(threshold))
+    )
+    achieved = math.log1p(1.0 / cells)
     if achieved > loss_step:
         warnings.warn(
             f"multiscale allocation: max_cells_per_band={max_cells_per_band} limits the dyadic "
-            f"grid to a mean loss spacing of {achieved:.6e}, above the requested {loss_step:.6e}. "
-            "The bound stays valid and is looser.",
+            f"grid to a largest loss spacing of {achieved:.6e}, above the requested "
+            f"{loss_step:.6e}. The bound stays valid; the requested accuracy is not guaranteed.",
             stacklevel=4,
         )
     return cells

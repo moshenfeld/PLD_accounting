@@ -92,7 +92,7 @@ Common notes:
   this value. It bounds grid displacement in the loss coordinate, not the error
   of an epsilon query.
 - `tail_truncation` (default `1e-12`): the probability-mass budget for
-  truncating the tails.
+  truncating the tails, over the whole computation and both tails together.
 - `max_grid_mult` (default `-1`, no cap; `ConvolutionMethod.GEOM` only): the
   largest number of points of a one-step factor grid. A positive value must be
   at least 4. A binding cap coarsens the step without a warning.
@@ -170,25 +170,24 @@ linear grid. Two fields of `AllocationSchemeConfig` limit this route, as
 `max_grid_mult` limits the one-step grid of `ConvolutionMethod.GEOM`:
 
 - `max_cells_per_band` (default `2**18`, a positive integer): the largest
-  number of grid points per octave. The derived number is the smallest integer
-  whose mean loss spacing, `log(2)` over the points per octave, meets the
-  share of `loss_discretization`; when the limit is smaller, the limit itself is
-  used.
+  number of grid points per octave. The derived number is the smallest `m`
+  whose widest cell, of loss width `log(1 + 1/m)`, meets the share of
+  `loss_discretization` (about `1 / h` points for a share `h`); when the limit
+  is smaller, the limit itself is used.
 - `max_closing_grid` (default `1_000_000`, at least 4): the largest number of
   points of the linear loss grid that one allocation returns.
 
-A limit that binds coarsens the grid and warns; the bound stays valid and is
-looser. The returned grid carries the step that was used, which is then larger
-than the requested one.
+A limit that binds coarsens the grid and warns; the bound stays valid, and the
+requested accuracy is no longer guaranteed. The returned grid carries the step
+that was used, which is then larger than the requested one.
 
-`loss_discretization` is a nominal resolution budget. On the dyadic grid it
-controls mean loss spacing, while the widest cell has width
-`log(1 + 1/m) <= h / log(2)` for a stage's share `h`, when the cap is inactive.
-The resulting worst-case accumulated grid displacement is at most
-`loss_discretization / log(2)`, rather than `loss_discretization`. This is a
-loss-coordinate displacement bound, not a guarantee on epsilon-query error;
-binding caps and prior approximation of an input realization require separate
-accounting. The resolution rule itself is the same for both projections.
+`loss_discretization` is a nominal resolution budget. On the dyadic grid every
+cell has loss width at most `log(1 + 1/m) <= h` for a stage's share `h`, when
+the cap is inactive, so the worst-case accumulated grid displacement is at most
+`loss_discretization`, as on the geometric grid. This is a loss-coordinate
+displacement bound, not a guarantee on epsilon-query error; binding caps and
+prior approximation of an input realization require separate accounting. The
+resolution rule itself is the same for both projections.
 
 For fixed-gap real-loss regridding, use
 `project_discrete_dist(*, dist, tail_truncation, loss_discretization, bound_type, max_grid_points=-1)`.

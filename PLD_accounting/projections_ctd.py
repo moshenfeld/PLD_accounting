@@ -142,7 +142,7 @@ def project_discrete_dist_ctd(
     support has at most that many points; the returned grid carries the step used.
     """
     _require_ctd_source(dist)
-    trunc_dist = truncate_edges_ctd(dist=dist, tail_truncation=tail_truncation / 2)
+    trunc_dist = truncate_edges_ctd(dist=dist, tail_truncation=tail_truncation)
     x_min = float(trunc_dist.x_array[0])
     x_max = float(trunc_dist.x_array[-1])
     if x_max == x_min:
@@ -221,8 +221,9 @@ def truncate_edges_ctd(*, dist: DiscreteDistBase, tail_truncation: float) -> Dis
 
     Above the last kept loss the reciprocal moment of the trimmed region stays at
     that loss and the rest of its mass moves to ``+inf``. Below the first kept
-    loss the mass of the trimmed region moves to that loss. The mass of a region
-    and its reciprocal moment are each at most ``tail_truncation``.
+    loss the mass of the trimmed region moves to that loss. ``tail_truncation``
+    covers both tails: the mass of each region and its reciprocal moment are each at
+    most half of it.
     """
     if dist.domain != Domain.REALS:
         raise ValueError(f"CtD truncation requires a real-domain distribution, got {dist.domain}")
@@ -263,8 +264,9 @@ def truncate_tails_ctd(
 
     Below the first kept point the first moment of the trimmed region stays at that
     point and the rest of its mass moves to the atom at zero. Above the last kept
-    point the mass of the trimmed region moves to that point. The mass of a region
-    and its first moment over ``moment_scale`` are each at most ``tail_truncation``.
+    point the mass of the trimmed region moves to that point. ``tail_truncation``
+    covers both tails: the mass of each region and its first moment over
+    ``moment_scale`` are each at most half of it.
 
     Returns:
         The index of the first kept point, the masses of the kept points, and the
@@ -272,15 +274,16 @@ def truncate_tails_ctd(
     """
     if not np.any(prob_arr):
         raise ValueError("Cannot trim a connect-the-dots sum with zero finite mass")
+    edge_truncation = tail_truncation / 2
     moment_share = prob_arr * values / moment_scale
     lower_count = _edge_trim_count(
-        masses=prob_arr, moment_share=moment_share, tail_truncation=tail_truncation
+        masses=prob_arr, moment_share=moment_share, tail_truncation=edge_truncation
     )
     upper_count = min(
         _edge_trim_count(
             masses=prob_arr[::-1],
             moment_share=moment_share[::-1],
-            tail_truncation=tail_truncation,
+            tail_truncation=edge_truncation,
         ),
         prob_arr.size - 1 - lower_count,
     )

@@ -184,6 +184,13 @@ def binary_self_convolve(
     keyword. Use zero for untrimmed merges. The supplied merge owns projection,
     truncation and any per-merge admission. This loop performs no admission of
     the completed sum.
+
+    A merge whose result enters the final sum ``c`` times changes its law by at
+    most ``c`` times the mass it trims: the sum of ``2**b`` copies built by the
+    ``b``-th squaring enters ``num_convolutions >> b`` times, and an accumulated
+    sum once. Each merge therefore receives ``tail_truncation / (c * num_merges)``,
+    with ``num_merges`` from ``binary_self_convolve_merge_count``, so the trims of
+    all merges together move at most ``tail_truncation`` of the final law.
     """
     require_positive_int(value=num_convolutions, name="num_convolutions")
     require_nonnegative_real(value=tail_truncation, name="tail_truncation")
@@ -193,29 +200,39 @@ def binary_self_convolve(
 
     base_dist = dist
     acc_dist = None
-    # Squaring and accumulation each spend less than twice their largest charge.
-    # Divide by four so both families together stay within the tail budget.
-    tail_truncation /= 4
+    tail_per_merge = tail_truncation / binary_self_convolve_merge_count(num_convolutions)
     while num_convolutions > 0:
         if num_convolutions & 1:
             if acc_dist is None:
                 acc_dist = base_dist
             else:
+                # An accumulated sum enters the final sum once.
                 acc_dist = convolve(
                     dist_1=acc_dist,
                     dist_2=base_dist,
                     bound_type=bound_type,
-                    tail_truncation=tail_truncation / num_convolutions,
+                    tail_truncation=tail_per_merge,
                 )
         num_convolutions >>= 1
         if num_convolutions > 0:
+            # The square enters the final sum num_convolutions times (the remaining count).
             base_dist = convolve(
                 dist_1=base_dist,
                 dist_2=base_dist,
                 bound_type=bound_type,
-                tail_truncation=tail_truncation / num_convolutions,
+                tail_truncation=tail_per_merge / num_convolutions,
             )
     return acc_dist if acc_dist is not None else base_dist
+
+
+def binary_self_convolve_merge_count(num_convolutions: int) -> int:
+    """Return the number of merges of ``binary_self_convolve``: squarings plus accumulations.
+
+    Repeated squaring of ``n`` copies performs ``floor(log2 n)`` squarings and one
+    accumulation per set bit of ``n`` beyond the first, ``popcount(n) - 1``.
+    """
+    require_positive_int(value=num_convolutions, name="num_convolutions")
+    return (num_convolutions.bit_length() - 1) + (bin(num_convolutions).count("1") - 1)
 
 
 def binary_self_convolve_depth(num_convolutions: int) -> int:

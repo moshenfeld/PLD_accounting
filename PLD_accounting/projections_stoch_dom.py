@@ -116,7 +116,7 @@ def project_discrete_dist_stoch_dom(
 
     # Route truncated tail mass according to the requested stochastic bound.
     trunc_dist = truncate_edges_stoch_dom(
-        dist=working_dist, tail_truncation=tail_truncation / 2, bound_type=bound_type
+        dist=working_dist, tail_truncation=tail_truncation, bound_type=bound_type
     )
 
     x_array = trunc_dist.x_array
@@ -214,7 +214,7 @@ def project_prob(
 def truncate_edges_stoch_dom(
     *, dist: DiscreteDistBase, tail_truncation: float, bound_type: BoundType
 ) -> DiscreteDistBase:
-    """Return a copy with up to ``tail_truncation`` mass removed from each edge.
+    """Return a copy with up to ``tail_truncation`` mass removed, half from each edge.
 
     Removed mass moves to whichever boundary the bound direction makes
     conservative, so the result still bounds the same quantity. ``IS_DOMINATED``
@@ -255,7 +255,8 @@ def truncate_tails_stoch_dom(
 ) -> tuple[NDArray[np.float64], float, float, int, int]:
     """Return truncated masses and their surviving range in ``prob_arr``.
 
-    For ``DOMINATES``, removed left mass folds into the first retained value and
+    ``tail_truncation`` covers both edges: each edge moves at most half of it. For
+    ``DOMINATES``, removed left mass folds into the first retained value and
     removed right mass moves to ``p_max``; ``IS_DOMINATED`` applies the mirror
     policy. Zero edges are stripped once at the end -- including any the
     truncation itself created -- so the returned indices span the surviving
@@ -268,14 +269,14 @@ def truncate_tails_stoch_dom(
             prob_arr=prob_arr,
             p_min=p_min,
             p_max=p_max,
-            tail_truncation=tail_truncation,
+            tail_truncation=tail_truncation / 2,
         )
     elif bound_type == BoundType.IS_DOMINATED:
         prob_arr_out, p_min_out, p_max_out = _truncate_dominated_edges(
             prob_arr=prob_arr,
             p_min=p_min,
             p_max=p_max,
-            tail_truncation=tail_truncation,
+            tail_truncation=tail_truncation / 2,
         )
     else:
         raise ValueError(f"Unknown BoundType: {bound_type}")

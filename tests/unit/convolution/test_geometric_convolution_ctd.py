@@ -218,7 +218,10 @@ def test_mass_repair_of_a_merge_never_raises_the_mean_on_a_wide_lattice():
 
 @pytest.mark.parametrize("tail_truncation", [1e-12, 1e-6, 1e-3])
 def test_trim_regions_respect_the_tail_share_under_both_charges(tail_truncation: float):
-    """Each trimmed region has mass and first moment over the anchor within the share."""
+    """Each trimmed region has mass and first moment over the anchor within half the share.
+
+    The share covers both tails, so each region gets half of it.
+    """
     dist = _two_tailed_dist()
     untrimmed, trimmed = (
         geometric_convolve(
@@ -234,11 +237,12 @@ def test_trim_regions_respect_the_tail_share_under_both_charges(tail_truncation:
     below = points < trimmed.x_array[0] * (1.0 - 1e-12)
     above = points > trimmed.x_array[-1] * (1.0 + 1e-12)
 
+    edge_share = tail_truncation / 2
     assert below.any() and above.any()
     for region in (below, above):
-        assert math.fsum(masses[region].tolist()) <= tail_truncation
+        assert math.fsum(masses[region].tolist()) <= edge_share
         moment = math.fsum((masses[region] * points[region]).tolist())
-        assert moment / untrimmed.grid.anchor <= tail_truncation
+        assert moment / untrimmed.grid.anchor <= edge_share
     # One more point on either side would break a charge: the trim is the largest.
     next_below = int(np.flatnonzero(below)[-1]) + 1
     next_above = int(np.flatnonzero(above)[0]) - 1
@@ -247,7 +251,7 @@ def test_trim_regions_respect_the_tail_share_under_both_charges(tail_truncation:
         grown[extra] = True
         mass = math.fsum(masses[grown].tolist())
         moment = math.fsum((masses[grown] * points[grown]).tolist())
-        assert max(mass, moment / untrimmed.grid.anchor) > tail_truncation
+        assert max(mass, moment / untrimmed.grid.anchor) > edge_share
 
 
 def test_lower_trim_keeps_mass_and_mean():

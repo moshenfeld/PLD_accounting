@@ -140,9 +140,9 @@ def _loss_projections(
     dual_rounding: _Projection
     if convolution_method == ConvolutionMethod.GEOM:
         require_integer(value=max_grid_mult, name="max_grid_mult")
-        # A lower bound rounds the two remove factors separately; they share the budget.
-        if direction == Direction.REMOVE and bound_type == BoundType.IS_DOMINATED:
-            tail_truncation /= 2
+        # A lower bound rounds the two remove factors separately. Each still takes the
+        # whole budget: it is the share of one copy, and the remove sum has one copy of
+        # the base and num_steps - 1 of the dual, num_steps copies in all.
         step = _geometric_step(
             law=law,
             dual=dual,

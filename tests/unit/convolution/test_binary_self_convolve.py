@@ -186,7 +186,11 @@ def test_binary_self_convolve_accumulates_anchor():
 
 @pytest.mark.parametrize("bound_type", [BoundType.DOMINATES, BoundType.IS_DOMINATED])
 def test_binary_self_convolve_preserves_tail_charges(bound_type: BoundType) -> None:
-    """Each selected power and square receives the tail charge of its current counter."""
+    """Each merge receives the tail share of one merge, divided by the uses of its result.
+
+    Thirteen copies take five merges. The squares of 2, 4 and 8 copies enter the final
+    sum 6, 3 and 1 times; each accumulated sum enters it once.
+    """
     calls: list[tuple[float, float, float, BoundType]] = []
 
     def merge(
@@ -213,11 +217,11 @@ def test_binary_self_convolve_preserves_tail_charges(bound_type: BoundType) -> N
         convolve=merge,
     )
     assert calls == [
-        (1.0, 1.0, tail / 4 / 6, bound_type),
-        (2.0, 2.0, tail / 4 / 3, bound_type),
-        (1.0, 4.0, tail / 4 / 3, bound_type),
-        (4.0, 4.0, tail / 4, bound_type),
-        (5.0, 8.0, tail / 4, bound_type),
+        (1.0, 1.0, tail / 5 / 6, bound_type),
+        (2.0, 2.0, tail / 5 / 3, bound_type),
+        (1.0, 4.0, tail / 5, bound_type),
+        (4.0, 4.0, tail / 5, bound_type),
+        (5.0, 8.0, tail / 5, bound_type),
     ]
     assert result.grid.anchor == 13.0
 

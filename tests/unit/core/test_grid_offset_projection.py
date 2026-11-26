@@ -57,8 +57,9 @@ def test_connect_the_dots_trim_keeps_mass_and_keeps_the_mean_below():
     values = np.array([0.5, 1.0, 2.0, 4.0, 8.0])
     prob_arr = np.array([1e-4, 0.5, 0.4996, 2e-4, 1e-4])
 
+    # The budget covers both tails, so each tail may move half of it, 3e-4.
     first_kept, kept, p_min = truncate_tails_ctd(
-        values=values, prob_arr=prob_arr, p_min=0.0, moment_scale=4.0, tail_truncation=3e-4
+        values=values, prob_arr=prob_arr, p_min=0.0, moment_scale=4.0, tail_truncation=6e-4
     )
 
     # The two upper points together exceed the charge on the first moment; one fits.

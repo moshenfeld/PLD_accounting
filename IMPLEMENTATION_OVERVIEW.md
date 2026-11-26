@@ -232,6 +232,17 @@ together, as a pair ordered `(remove, add)`: the stage counts, the per-component
 loss budgets and the distributions. `loss_discretization` and `tail_truncation`
 are the budgets of each direction; building both directions does not halve them.
 
+A `tail_truncation` passed to any truncation helper (`truncate_edges`,
+`truncate_tails` and their CtD and stochastic-domination versions, and the
+projections that call them) covers both edges: each edge moves at most half of
+it. Callers therefore pass their whole share, and the shares below sum to the
+caller's budget. A trim inside a sum that is reused is charged by its reuse:
+`binary_self_convolve` gives a merge whose result enters the final sum `c` times
+`tail_truncation / (c * num_merges)`, with `num_merges` from
+`binary_self_convolve_merge_count()`, so its merges together move at most its
+`tail_truncation` of the final law, as the one-step factors' `1 / num_steps`
+share does for the input.
+
 - `allocation_plds()` divides the tail budget by the number of active
   tail-consuming ops, `2 * component_count - 1`: one component core call per
   floor/ceil component plus the final `fft_convolve` when both are active. After
@@ -317,19 +328,20 @@ are the budgets of each direction; building both directions does not halve them.
   build hands to the factor builder as its loss budget. The factor builder
   derives the number of grid points per octave, `m`, with
   `dyadic_cells_per_band()`: the smallest integer with
-  `log(2) / m <= h`, or `max_cells_per_band` when that is smaller. `log(2) / m`
-  is the mean spacing of the logarithms of an octave's points, so the dyadic
-  grid has as many points per octave as a linear loss grid of step `h`; the
-  spacing runs from `log(1 + 1/m)`, at most `h / log(2)`, at the bottom of an
-  octave to half of that at its top. Matching the mean spacing rather than the
-  widest cell gives the projection of a one-step input onto the dyadic grid
-  about the error of a projection onto a linear grid of step `h`. A merge with
+  `log(1 + 1/m) <= h`, that is `m >= 1 / expm1(h)` (about `1 / h`), or
+  `max_cells_per_band` when that is smaller. `log(1 + 1/m)` is the loss width of
+  the widest cell, at the bottom of each octave; the spacing halves towards the
+  top of the octave. Bounding the widest cell, rather than the mean spacing
+  `log(2) / m`, makes every stage displace a loss by at most `h`, which is the
+  guarantee the paper's analysis uses; the grid has about `1 / log(2)` times as
+  many points per octave as a linear loss grid of step `h`. A merge with
   rounding moves less: a sum of two points of one octave lies on the half
   lattice of the next octave, so half of such sums are already grid points and
   the others move by half a cell. In our measurements on Gaussian inputs with
   `k = 1`, a merge with rounding raises the mean loss of its sum by
   `0.29 h` to `0.35 h` on the dyadic grid and `0.47 h` to `0.50 h` on the
-  geometric grid. Where one
+  geometric grid (measured with the former mean-spacing rule, `m = ceil(log(2) / h)`;
+  the strict rule has about `1.44` times as many points). Where one
   summand of a sum dominates, a small other summand puts the sum just above a
   grid point, and a level moves it by nearly a whole cell on either grid. The
   bound on the error of a level is the widest cell, `log(1 + 1/m)`, on the
@@ -337,12 +349,12 @@ are the budgets of each direction; building both directions does not halve them.
   accept every positive integer `m`; the transforms of a merge have the first
   fast length of at least `4m` (`next_fast_len`), whatever `m` is. `m` is never set, and
   the base build reads it from the factors it receives. The returned linear
-  grid has the step `max(h, log(2) / m)`, which is `h` unless the cap on `m`
+  grid has the step `max(h, log(1 + 1/m))`, which is `h` unless the cap on `m`
   binds, and is coarsened further only when `max_closing_grid` binds. Either
   cap warns when it binds. For `num_steps = 1000` and a loss budget of `0.02`
   with connect-the-dots: depth `10`, `12` stages, `h = 1.67e-3`, and
-  `m = 416`, since `log(2) / h = 415.9`; the closing step is `h`. The rounding remove direction of the same
-  allocation has depth `11` and `13` stages.
+  `m = 600`, since `1 / expm1(h) = 599.5`; the closing step is `h`. The rounding
+  remove direction of the same allocation has depth `11` and `13` stages.
 
   The tail budget is split in two, the same for both directions and both
   projections: half bounds the range of the input and half is spent by the
@@ -847,18 +859,17 @@ Two statements, about different references:
 
 - Relative to the discretized one-step input, the merge tree displaces every
   likelihood ratio by at most the factor `(1 + 1/m)^depth`, which is a loss of
-  `depth * log(1 + 1/m) <= depth * h / log(2)`. A merge moves a sum to one of
+  `depth * log(1 + 1/m) <= depth * h`. A merge moves a sum to one of
   its two neighbouring grid points (rounding) or splits it between them with
   the mean kept (connect-the-dots), the ratio of neighbours is at most
   `1 + 1/m`, and a value passes through at most `depth` merges.
 - The projection of the input onto the dyadic grid adds one more stage of at
-  most `h / log(2)`, and the closing projection onto the linear grid one of at
-  most `h`. The loss budget is divided by `depth + 2` so that each stage's mean
-  spacing is `h`, as each stage's step is on the geometric grid; the widest
-  cell of an octave is `1 / log(2)` times the mean, so the worst-case
-  displacement is at most `loss_discretization / log(2)` while
-  `max_cells_per_band` does not bind; a binding cap widens every dyadic cell to
-  `log(1 + 1/m)` for the capped `m`. Rounding moves a
+  most `h`, and the closing projection onto the linear grid one of at most `h`.
+  The loss budget is divided by `depth + 2` so that each stage's widest cell is
+  at most `h`, as each stage's step is on the geometric grid, so the worst-case
+  displacement is at most `loss_discretization` while `max_cells_per_band` does
+  not bind; a binding cap widens the widest dyadic cell to `log(1 + 1/m)` for
+  the capped `m`, above `h`. Rounding moves a
   value by a fraction of its cell, so the realized error is far below the
   worst case on both grids.
 

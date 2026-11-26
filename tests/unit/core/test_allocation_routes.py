@@ -614,7 +614,7 @@ def test_multiscale_grid_step_is_the_loss_discretization_over_the_stages(
 
 @pytest.mark.parametrize("projection_method", _MS_FFT_UPPER_ROUTES)
 def test_binding_cells_cap_warns_with_the_achieved_spacing(projection_method: ProjectionMethod):
-    """A cap on the points per octave coarsens the grid to ``log(2) / m`` and says so."""
+    """A cap on the points per octave coarsens the grid to ``log(1 + 1/m)`` and says so."""
     params = PrivacyParams(sigma=2.0, num_steps=8)
     cap = 64
     (capped, lower), messages = _multiscale_plds(
@@ -627,7 +627,7 @@ def test_binding_cells_cap_warns_with_the_achieved_spacing(projection_method: Pr
         params=params, loss_discretization=0.01, bounds=((projection_method, _UPPER),)
     )
 
-    achieved = math.log(2.0) / cap
+    achieved = math.log1p(1.0 / cap)
     assert any(_CELLS_CAP_WARNING in text and f"{achieved:.6e}" in text for text in messages)
     assert not any(_CELLS_CAP_WARNING in text for text in free_messages)
     # The returned grid has the achieved spacing as its step, and the bound stays valid.
